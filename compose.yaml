@@ -68,6 +68,9 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
+    # Long-lived stateful service: come back by itself after a host reboot or
+    # a dockerd restart (same policy as mai-worker / mai-proxy / hindsight).
+    restart: unless-stopped
     networks:
       - mai
 
@@ -131,6 +134,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 5s
+    restart: unless-stopped
     networks:
       - mai
       - net-infra
@@ -213,6 +217,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 5s
+    restart: unless-stopped
     networks:
       - mai
 
@@ -305,6 +310,7 @@ services:
       timeout: 5s
       retries: 6
       start_period: 10s
+    restart: unless-stopped
     networks:
       - mai
 
@@ -320,6 +326,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+    restart: unless-stopped
     networks:
       - mai
 
