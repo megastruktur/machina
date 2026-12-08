@@ -104,11 +104,11 @@ the chat surface due to the four detail drops below.
 ### Why the failure is opaque — four compounding detail drops
 
 1. **Category collapse at capture.** `_round_model`
-   (`backend/src/mai/agents/session_runner.py:1242-1260`) catches the
+   (`backend/src/mai/agents/session_runner.py`, lines 1242–1260) catches the
    provider exception. pydantic-ai 2.60 surfaces an upstream HTTP error
    (including 429) as `ModelHTTPError`, whose MRO is
    `ModelHTTPError → ModelAPIError → AgentRunError → RuntimeError`, so
-   `_safe_error_identity` (`session_runner.py:1333-1370`) maps it to the
+   `_safe_error_identity` (`backend/src/mai/agents/session_runner.py`, lines 1333–1370) maps it to the
    generic category `runtime_error` (no provider-specific classes are
    registered in `_ERROR_CATEGORIES` ahead of `RuntimeError`). The E2
    value-free policy then discards everything else: the HTTP status and
@@ -117,20 +117,20 @@ the chat surface due to the four detail drops below.
    `{"state": "failed", "reason": reason, "detail": detail}` and
    `_round_model` attaches `stage.evidence` as that detail — but the
    normal path of `_session_settled`
-   (`backend/src/mai/agents/session_runner.py:3183-3194`) passes only
+   (`backend/src/mai/agents/session_runner.py`, lines 3183–3194) passes only
    `reason_code=summary.get("reason")` to `_record_session_state` and
    never forwards `summary["detail"]`. Only the missing-facade path
    (`_settle_without_facade`) persists a detail. The contract and store
    fully support it (`RunStateEntry.detail`, bounded by
-   `MAX_DETAIL_CHARS = 500`, `contracts/sessions.py:672`), which is why
+   `MAX_DETAIL_CHARS = 500`, `backend/src/mai/contracts/sessions.py` line 672), which is why
    every failed entry in production has `detail = NULL`.
 3. **Frame omits `detail`.** `ServerRunStateFrame`
-   (`backend/src/mai/session_channel.py:596-610`, `_run_state_frame`)
+   (`backend/src/mai/session_channel.py`, lines 596–610, `_run_state_frame`)
    carries `run_id`, `state`, `reason_code` only. (Committed entry frames
    do carry the full payload, so this is not the blocking drop for the
    chat panel.)
 4. **UI ignores what it has.** `SessionChatPanel.svelte`
-   (`frontend/src/lib/panels/SessionChatPanel.svelte:574-601`, `626-637`)
+   (`frontend/src/lib/panels/SessionChatPanel.svelte`, lines 574–601 and 626–637)
    derives `serverRunState` with only `run_id` and `state`, and
    `noticeLabel` maps `failed` to the fixed string `'The run failed.'`.
    The committed `run_state` entry payload in the panel's cache already
@@ -144,13 +144,13 @@ routing configuration vs manual profile options.
 - **F1 — persist the settlement detail (backend, the core defect).**
   Forward `detail=summary.get("detail")` in the normal-path
   `_record_session_state` call in `_session_settled`
-  (`session_runner.py:3183-3194`). One argument; no contract or schema
+  (`backend/src/mai/agents/session_runner.py`, lines 3183–3194). One argument; no contract or schema
   change — `RunStateEntry.detail` already exists. Regression test: settle
   a run via `_session_failed(..., detail=...)` and assert the durable
   `run_state` entry carries the detail.
 - **F2 — provider-aware failure categories (backend).** Register trusted
   provider exception classes in `_ERROR_CATEGORIES`
-  (`session_runner.py:1350`) ahead of `RuntimeError`/`Exception`:
+  (`backend/src/mai/agents/session_runner.py`, line 1350) ahead of `RuntimeError`/`Exception`:
   `pydantic_ai.exceptions.ModelHTTPError` → `provider_http_error` (its
   `status_code` is a bounded integer, safe to append as
   `provider_http_error:<status>` after explicit E2-policy sign-off — the
@@ -171,7 +171,7 @@ routing configuration vs manual profile options.
     messages). Any 429 without that explicit signal stays
     `model_rate_limited`.
 - **F3 — surface reason and detail in the terminal notice (frontend).**
-  In `SessionChatPanel.svelte` (`574-601`, `626-637`), extend
+  In `frontend/src/lib/panels/SessionChatPanel.svelte` (lines 574–601, 626–637), extend
   `serverRunState` to retain `reason_code` and `detail` from the committed
   `run_state` entry and render mapped copy in `noticeLabel`:
   - `model_rate_limited` → neutral rate-limit copy, e.g. `"The model
@@ -202,9 +202,9 @@ routing configuration vs manual profile options.
     fallback expectation in `deploy/DEPLOYMENT.md`.
   - *Second Machina model profile (manual switchover only — not automatic
     fallback):* `SessionRunExecutor.bind_model` / `build_model_for`
-    (`backend/src/mai/agents/session_runner.py:536-558`) pins one
+    (`backend/src/mai/agents/session_runner.py`, lines 536–558) pins one
     `(connection, profile)` pair per run, and `build_model`
-    (`backend/src/mai/agents/models.py:850-903`) constructs a single
+    (`backend/src/mai/agents/models.py`, lines 850–903) constructs a single
     `OpenAIChatModel` with no fallback chain. Adding a second Machina
     profile gives operators a **manual** switchover choice, but does
     **not** provide automatic failover when the pinned profile fails.
